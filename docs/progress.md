@@ -6,7 +6,7 @@
 | Python 3.11 | present (`python3.11`); default `python3` is 3.13 — pin 3.11 via `.python-version` / uv |
 | Node | v22 installed; project pins 20 LTS via `.nvmrc` (22 is fine for dev) |
 | make, git, uv, pnpm, npm | present |
-| Docker CLI + compose v5 | present; daemon reachability not confirmed (see note) |
+| Docker CLI + compose v5 | present; daemon NOT running here (no /var/run/docker.sock) — compose files can be written but not started in this container |
 | PX4 SITL | not available in this container (needs host/own container) |
 
 ## Phase checklist
