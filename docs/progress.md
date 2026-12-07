@@ -21,3 +21,8 @@
 ## Notes
 - Repo contained only an empty placeholder file `Damn-Vulnerable-Drone-master` (left untouched).
 - `docs/drone-anatomy.md` (referenced by Phase 8d / ADR-0002) is not in the repo yet; Phase 8d is blocked until it is supplied.
+
+## JobConnect (separate project in `jobconnect/`, added 2026-12-07)
+Built from `JobConnect_Full_Stack_Project_Documentation.zip` (not part of DroneNet Sentinel; kept in its own folder).
+Status: server 21/21 API tests pass on PostgreSQL 16; client builds, 2 unit tests pass; browser walkthrough (register, resume upload,
+apply, employer status change, admin approval, 380px layout) passed. See `jobconnect/README.md` for deviations from the docs.
