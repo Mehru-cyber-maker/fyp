@@ -29,6 +29,12 @@ class Settings:
     llm_model: str = "claude-sonnet-5-5"
     pqc: bool = True             # use ML-KEM / ML-DSA when the libraries import
     demo_password: str | None = None  # fixed password for seeded users (demo only)
+    supabase_jwt_secret: str | None = None  # accept Supabase Auth access tokens (HS256) when set
+    webhook_url: str | None = None          # POSTed when an incident needs approval (Next.js app sends the e-mail)
+    webhook_secret: str | None = None
+    openai_key: str | None = None
+    openai_model: str = "gpt-4o-mini"  # set SW_OPENAI_MODEL to the model you have access to
+    cors_origins: tuple = ()
 
     @property
     def db_path(self) -> Path:
@@ -68,6 +74,12 @@ def load_settings(**overrides) -> Settings:
         llm_model=os.environ.get("SW_LLM_MODEL", "claude-sonnet-5-5"),
         pqc=_flag("SW_PQC", True),
         demo_password=os.environ.get("SW_DEMO_PASSWORD") or None,
+        supabase_jwt_secret=os.environ.get("SUPABASE_JWT_SECRET") or None,
+        webhook_url=os.environ.get("SW_WEBHOOK_URL") or None,
+        webhook_secret=os.environ.get("SW_WEBHOOK_SECRET") or None,
+        openai_key=os.environ.get("OPENAI_API_KEY") or None,
+        openai_model=os.environ.get("SW_OPENAI_MODEL", "gpt-4o-mini"),
+        cors_origins=tuple(o.strip() for o in os.environ.get("SW_CORS_ORIGINS", "").split(",") if o.strip()),
     )
     base.update(overrides)
     return Settings(**base)

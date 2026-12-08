@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -101,12 +102,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
+    if settings.cors_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
+
+    def identify(token: str) -> dict | None:
+        data = security.verify_token(settings.secret_key, token)
+        if not data and settings.supabase_jwt_secret:
+            data = security.verify_supabase_jwt(settings.supabase_jwt_secret, token)
+        return data
+
     # ------------------------------------------------------------ auth helpers
     def current(request: Request) -> dict:
         h = request.headers.get("authorization", "")
-        data = security.verify_token(settings.secret_key, h[7:]) if h.startswith("Bearer ") else None
+        data = identify(h[7:]) if h.startswith("Bearer ") else None
         if not data:
             raise HTTPException(401, "not signed in")
+        if data.get("external"):
+            return data
         row = engine.db.one("SELECT disabled FROM users WHERE id=?", (data["uid"],))
         if not row or row["disabled"]:
             raise HTTPException(401, "account unavailable")
@@ -150,11 +162,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/auth/me")
     async def me(user: dict = Depends(current)):
+        if user.get("external"):
+            return {"email": user["email"], "role": user["role"], "mfa": False, "external": True}
         row = engine.db.one("SELECT totp_secret FROM users WHERE id=?", (user["uid"],))
         return {"email": user["email"], "role": user["role"], "mfa": bool(row and row["totp_secret"])}
 
     @app.post("/api/auth/mfa/setup")
     async def mfa_setup(user: dict = Depends(current)):
+        if user.get("external"):
+            raise HTTPException(400, "MFA for this account is managed in Supabase")
         secret = security.new_totp_secret()
         pending_mfa[user["uid"]] = secret
         return {"secret": secret, "uri": security.totp_uri(secret, user["email"])}
@@ -375,7 +391,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ------------------------------------------------------------ websocket
     @app.websocket("/ws")
     async def ws(sock: WebSocket, token: str = ""):
-        data = security.verify_token(settings.secret_key, token)
+        data = identify(token)
         if not data or not security.can(data["role"], "read"):
             await sock.close(code=4401)
             return

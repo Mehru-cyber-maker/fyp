@@ -142,6 +142,7 @@ class Pipeline:
             inc["proposal"] = {"commands": proposal, "reason": note}
             inc["status"] = "awaiting_approval"
             e.log("responder", "action.request", f"{inc['id']} {' + '.join(c['kind'] + str(c['params'] or '') for c in proposal)} · QUEUED for operator approval", "warn")
+            e.notify(self.public(inc))
         elif auto:
             self.close(inc, "contained", "responder:auto")
             e.rearm_events(inc["drone"])

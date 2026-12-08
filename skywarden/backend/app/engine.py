@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import random
 import time
@@ -43,6 +45,7 @@ class Engine:
         self._rt_rng = random.Random(settings.seed + 1)
         self._rt_next = 900  # first automatic red-team strike after 90 simulated seconds
         self.ticks = 0
+        self._outbox: list[dict] = []
         self.running = False
 
     # ------------------------------------------------------------ setup
@@ -59,6 +62,24 @@ class Engine:
         self.log_seq += 1
         self.logbuf.append({"seq": self.log_seq, "t": round(self.sim.t, 1), "wall": round(time.time(), 2), "role": role,
                             "tool": tool, "detail": detail, "level": level})
+
+    def notify(self, incident: dict) -> None:
+        """Queue a webhook (sent by the run loop) telling the web app an incident needs a human."""
+        if self.settings.webhook_url and len(self._outbox) < 50:
+            self._outbox.append({"event": "incident.awaiting_approval", "incident": {k: incident[k] for k in
+                                 ("id", "drone", "category", "category_name", "severity", "confidence", "summary", "technique")}})
+
+    async def _flush_outbox(self) -> None:
+        import httpx
+        batch, self._outbox = self._outbox, []
+        for item in batch:
+            body = json.dumps(item).encode()
+            sig = hmac.new((self.settings.webhook_secret or "").encode(), body, hashlib.sha256).hexdigest()
+            try:
+                async with httpx.AsyncClient(timeout=8) as c:
+                    await c.post(self.settings.webhook_url, content=body, headers={"content-type": "application/json", "x-sw-signature": sig})
+            except Exception as exc:  # never let a notification failure stop the simulation
+                self.log("system", "webhook.fail", type(exc).__name__, "warn")
 
     def bump(self, name: str) -> None:
         self.versions[name] = self.versions.get(name, 0) + 1
@@ -203,6 +224,8 @@ class Engine:
             for _ in range(self.speed):
                 self._step()
             n += 1
+            if self._outbox and self.settings.webhook_url:
+                asyncio.get_running_loop().create_task(self._flush_outbox())
             if n % 2 == 0 and self.subscribers:
                 payload = json.dumps(self.tick_payload())
                 for q in list(self.subscribers):

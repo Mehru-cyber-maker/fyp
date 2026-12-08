@@ -76,6 +76,24 @@ def verify_token(secret: str, token: str, now: float | None = None) -> dict | No
         return None
 
 
+def verify_supabase_jwt(secret: str, token: str, now: float | None = None) -> dict | None:
+    """Verify a Supabase Auth access token (HS256). Role comes from app_metadata.role, which only the project owner can set."""
+    try:
+        head, body, sig = token.split(".")
+        if json.loads(_unb64u(head)).get("alg") != "HS256":
+            return None
+        want = _b64u(hmac.new(secret.encode(), f"{head}.{body}".encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, want):
+            return None
+        data = json.loads(_unb64u(body))
+        if data.get("exp", 0) < (time.time() if now is None else now) or data.get("aud") != "authenticated":
+            return None
+        role = (data.get("app_metadata") or {}).get("role")
+        return {"uid": -1, "email": data.get("email") or data.get("sub", "unknown"), "role": role if role in ROLES else "analyst", "external": True, "sub": data.get("sub")}
+    except Exception:
+        return None
+
+
 # ---------- TOTP ----------
 def new_totp_secret() -> str:
     return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")

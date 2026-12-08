@@ -88,3 +88,22 @@ def test_security_headers_and_static(client):
     r = client.get("/")
     assert r.status_code == 200 and "SkyWarden" in r.text
     assert r.headers["x-frame-options"] == "DENY" and "default-src 'self'" in r.headers["content-security-policy"]
+
+
+def test_supabase_token_accepted_when_configured(tmp_path):
+    import time
+    from fastapi.testclient import TestClient
+    from app.config import load_settings
+    from app.main import create_app
+    from test_security import _jwt
+    st = load_settings(data_dir=tmp_path, autostart=False, supabase_jwt_secret="sb-secret", cors_origins=("https://app.example",))
+    with TestClient(create_app(st)) as c:
+        tok = _jwt("sb-secret", {"sub": "u1", "email": "x@y.z", "aud": "authenticated", "exp": time.time() + 60, "app_metadata": {"role": "operator"}})
+        h = {"Authorization": "Bearer " + tok}
+        assert c.get("/api/state", headers=h).status_code == 200
+        assert c.get("/api/auth/me", headers=h).json()["external"] is True
+        assert c.post("/api/lab/attack", headers=h, json={"kind": "jam", "drone": "UAV-01"}).status_code == 200
+        assert c.get("/api/users", headers=h).status_code == 403
+        assert c.get("/api/state", headers={"Authorization": "Bearer " + tok + "x"}).status_code == 401
+        with c.websocket_connect("/ws?token=" + tok) as ws:
+            assert ws.receive_json()["type"] == "hello"

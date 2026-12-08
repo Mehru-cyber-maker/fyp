@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// One row per Supabase Auth user (id = auth.users.id). Auth itself stays in Supabase.
+model Profile {
+  id                 String   @id @db.Uuid
+  email              String   @unique
+  role               String   @default("analyst") // mirrors app_metadata.role, which the engine trusts
+  plan               String   @default("free")    // free | pro
+  stripeCustomerId   String?  @unique
+  stripeSubscription String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// Incident notices received from the engine webhook, so each incident is e-mailed once.
+model IncidentNotice {
+  id         String    @id @default(cuid())
+  incidentId String    @unique
+  drone      String
+  category   String
+  severity   String
+  emailedTo  Int       @default(0)
+  createdAt  DateTime  @default(now())
+}
+
+// Stripe event ids already handled (webhooks are delivered at least once).
+model StripeEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}

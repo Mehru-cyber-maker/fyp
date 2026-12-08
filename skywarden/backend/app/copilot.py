@@ -46,6 +46,18 @@ def rule_answer(engine, question: str) -> str:
 async def answer(engine, question: str) -> dict:
     base = rule_answer(engine, question)
     key = engine.settings.llm_key
+    if not key and engine.settings.openai_key:
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=30) as c:
+                r = await c.post("https://api.openai.com/v1/chat/completions", headers={"authorization": "Bearer " + engine.settings.openai_key},
+                                 json={"model": engine.settings.openai_model, "max_tokens": 500, "messages": [
+                                     {"role": "system", "content": "You are the SkyWarden operator copilot. Answer only from the JSON facts given. You cannot send commands. Be concise."},
+                                     {"role": "user", "content": f"Facts: {json.dumps(facts(engine))}\n\nQuestion: {question}"}]})
+            r.raise_for_status()
+            return {"answer": r.json()["choices"][0]["message"]["content"], "source": "openai"}
+        except Exception as exc:
+            return {"answer": base, "source": f"rules (openai failed: {type(exc).__name__})"}
     if not key:
         return {"answer": base, "source": "rules"}
     try:

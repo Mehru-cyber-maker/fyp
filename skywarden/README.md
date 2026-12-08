@@ -16,6 +16,11 @@ A full-stack drone fleet defence console. It merges the earlier prototypes (Kest
 | Lab | Eight attack types, switches for signature enforcement and the replay guard so you can watch an attack succeed and then get blocked, per-detector latency table. |
 | UI | Overview map with no-fly zone and twin marker, approvals, incidents and reports, lab, network, crypto (handshake table, benchmark, Mosca), anatomy, audit, copilot, admin. No CDN, no build step. |
 
+## Two ways to run it
+
+- **Standalone** (below): the engine serves its own UI in `frontend/`. No accounts or third-party services needed.
+- **Production stack**: `web/` is a Next.js app (Supabase Auth + Postgres via Prisma, Stripe, Resend, PostHog, Sentry, Search Console) that talks to the engine on Railway. See `docs/DEPLOY.md` and `PROMPTS_STACK.md`.
+
 ## Run
 
 ```bash
@@ -41,3 +46,5 @@ Tests: `cd backend && python -m pytest -q`. Settings are in `.env.example`.
 - The detector thresholds are tuned on this simulator; real sensors need re-tuning and false-positive testing on recorded flights.
 - The copilot works from rules. The optional Claude path (set `ANTHROPIC_API_KEY`) is written but was not run without a key.
 - The real DroneNet Sentinel site was not available in this repository, so it was not ported. See `docs/SOURCES.md`.
+
+- The `web/` app type-checks and builds, and its public routes and webhook signature check were smoke-tested locally. Sign-in, Stripe, Resend, PostHog and Sentry were **not** exercised because they need live keys.
