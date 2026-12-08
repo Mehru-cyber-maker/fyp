@@ -69,8 +69,8 @@ Add structured JSON logging and sentry-sdk (optional, enabled by SENTRY_DSN). Do
 ```
 Review web/src/components/Console.tsx and lib/engine.ts. Browser calls the engine with the Supabase access token (REST + WebSocket ?token=).
 Requirements: reconnect with a fresh token, show "engine unreachable" states, never block render on the socket.
-Port the remaining views from skywarden/frontend/js (Incidents + report download, Network, Crypto, Anatomy, Audit) as React components, one per commit, each with empty and error states.
-Done when: every legacy view has a React equivalent and `next build` passes.
+All legacy views now exist in web/src/components/Views.tsx. Add: report download as a file, pagination for incidents and audit, and a Playwright test that signs in with a Supabase test user and walks every tab.
+Done when: the Playwright test passes against staging and `next build` passes.
 ```
 
 ## P7. Stripe billing

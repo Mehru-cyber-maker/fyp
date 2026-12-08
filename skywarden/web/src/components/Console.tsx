@@ -3,10 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { engine, openSocket, type Incident, type State } from "@/lib/engine";
 import { AirspaceMap } from "./AirspaceMap";
 import { track } from "./PostHogProvider";
+import { Admin, Anatomy, Audit, Crypto, Incidents, Network } from "./Views";
 
 const ATTACKS: [string, string][] = [["gps_drift", "GPS slow drift"], ["gps_jump", "GPS sudden jump"], ["jam", "Control-link jamming"], ["flood", "Telemetry flood"],
   ["cmd_inject", "Forged command"], ["replay", "Replay captured command"], ["param_tamper", "Parameter tamper"], ["rogue_drone", "Rogue node on mesh"]];
-type Tab = "overview" | "approvals" | "lab" | "copilot";
+type Tab = "overview" | "approvals" | "incidents" | "lab" | "network" | "crypto" | "anatomy" | "audit" | "copilot" | "admin";
 
 export function Console({ role, plan }: { role: string; plan: string }) {
   const [s, setS] = useState<State | null>(null);
@@ -45,7 +46,7 @@ export function Console({ role, plan }: { role: string; plan: string }) {
     <>
       <div className="kpis">{kp.map(([a, b]) => <div className="kpi" key={a}><b>{b ?? "—"}</b><span>{a}</span></div>)}</div>
       <div className="tabs" role="tablist">
-        {(["overview", "approvals", "lab", "copilot"] as Tab[]).map((t) => (
+        {(["overview", "approvals", "incidents", "lab", "network", "crypto", "anatomy", "audit", "copilot", ...(role === "admin" ? ["admin"] : [])] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}{t === "approvals" && s.queue.length ? ` (${s.queue.length})` : ""}
           </button>))}
@@ -76,6 +77,12 @@ export function Console({ role, plan }: { role: string; plan: string }) {
         </div></div>)}
 
       {tab === "lab" && <Lab s={s} canAct={canAct} plan={plan} act={act} />}
+      {tab === "incidents" && <Incidents />}
+      {tab === "network" && <Network />}
+      {tab === "crypto" && <Crypto canRekey={canAct} isAdmin={role === "admin"} />}
+      {tab === "anatomy" && <Anatomy />}
+      {tab === "audit" && <Audit isAdmin={role === "admin"} />}
+      {tab === "admin" && role === "admin" && <Admin />}
       {tab === "copilot" && <Copilot />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
